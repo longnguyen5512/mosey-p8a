@@ -14,6 +14,9 @@ build_mosey() {
       if [ "$i" == "out/module/wonder_mosey_wild.ko" ] && [ -f "system/vendor/lib/modules/wonder_mosey_wild.ko" ]; then
         mkdir -p out/module
         cp -f system/vendor/lib/modules/wonder_mosey_wild.ko out/module/wonder_mosey_wild.ko
+      elif [ "$i" == "out/module/wonder_mosey_wild.ko" ]; then
+        echo "Warning: $i not found, skipping kernel module"
+        continue
       else
         echo "$i not found, exiting"
         exit 255
@@ -22,7 +25,7 @@ build_mosey() {
     cp -f "$i" out/zip/
   done
   for i in $FOLDERS; do
-   cp $i out/zip
+   cp -rf "$i" out/zip/
   done
 }
 zip_files() {

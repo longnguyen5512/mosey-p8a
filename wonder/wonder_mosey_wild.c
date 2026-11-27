@@ -12,11 +12,14 @@
 #include <linux/netdevice.h>
 #include <linux/etherdevice.h>
 #include <net/cfg80211.h>
-#include <net/mac80211.h>
 
 #define DRIVER_NAME "wonder_mosey_wild"
-#define DRIVER_VER "1.0-Pixel8a"
+#define DRIVER_VER "1.0-Pixel5-cfg80211"
 #define WONDER_VENDOR_ID 0x001A11
+
+static int phy_index = -1;
+module_param(phy_index, int, 0444);
+MODULE_PARM_DESC(phy_index, "Registered wiphy index");
 
 enum wonder_vendor_subcmds {
 	WONDER_SUBCMD_SET_FREQ = 1,
@@ -72,85 +75,73 @@ static const struct wiphy_vendor_command wonder_vendor_commands[] = {
 	},
 };
 
-static int wonder_op_start(struct ieee80211_hw *hw)
-{
-	pr_info("%s: start\n", DRIVER_NAME);
-	return 0;
-}
-
-static void wonder_op_stop(struct ieee80211_hw *hw)
-{
-	pr_info("%s: stop\n", DRIVER_NAME);
-}
-
-static int wonder_op_add_interface(struct ieee80211_hw *hw,
-				     struct ieee80211_vif *vif)
-{
-	pr_info("%s: add interface\n", DRIVER_NAME);
-	return 0;
-}
-
-static void wonder_op_remove_interface(struct ieee80211_hw *hw,
-					struct ieee80211_vif *vif)
-{
-	pr_info("%s: remove interface\n", DRIVER_NAME);
-}
-
-static int wonder_op_config(struct ieee80211_hw *hw, u32 changed)
-{
-	return 0;
-}
-
-static void wonder_op_tx(struct ieee80211_hw *hw,
-			 struct ieee80211_vif *vif,
-			 struct sk_buff *skb)
-{
-	dev_kfree_skb(skb);
-}
-
-static const struct ieee80211_ops wonder_ops = {
-	.start = wonder_op_start,
-	.stop = wonder_op_stop,
-	.add_interface = wonder_op_add_interface,
-	.remove_interface = wonder_op_remove_interface,
-	.config = wonder_op_config,
-	.tx = wonder_op_tx,
+static const struct cfg80211_ops wonder_cfg_ops = {
 };
 
-static struct ieee80211_hw *wonder_hw;
+static struct ieee80211_channel wonder_2ghz_channels[] = {
+	{
+		.band = NL80211_BAND_2GHZ,
+		.center_freq = 2412,
+		.hw_value = 1,
+		.max_power = 20,
+	},
+};
+
+static struct ieee80211_rate wonder_rates[] = {
+	{
+		.bitrate = 10,
+		.hw_value = 0,
+	},
+};
+
+static struct ieee80211_supported_band wonder_band_2ghz = {
+	.band = NL80211_BAND_2GHZ,
+	.channels = wonder_2ghz_channels,
+	.n_channels = ARRAY_SIZE(wonder_2ghz_channels),
+	.bitrates = wonder_rates,
+	.n_bitrates = ARRAY_SIZE(wonder_rates),
+};
+
+static struct wiphy *wonder_wiphy;
 
 static int __init wonder_mosey_init(void)
 {
-	struct wiphy *wiphy;
 	int ret;
+	int idx = -1;
 
-	pr_info("%s: initializing virtual wonder phy (Pixel 8a support)\n", DRIVER_NAME);
+	pr_info("%s: initializing virtual wonder phy (cfg80211)\n", DRIVER_NAME);
 
-	wonder_hw = ieee80211_alloc_hw(0, &wonder_ops);
-	if (!wonder_hw)
+	wonder_wiphy = wiphy_new_nm(&wonder_cfg_ops, 0, "wonder");
+	if (!wonder_wiphy)
 		return -ENOMEM;
 
-	wiphy = wonder_hw->wiphy;
-	wiphy->vendor_commands = wonder_vendor_commands;
-	wiphy->n_vendor_commands = ARRAY_SIZE(wonder_vendor_commands);
-	wiphy->interface_modes = BIT(NL80211_IFTYPE_MONITOR) | BIT(NL80211_IFTYPE_STATION);
+	wonder_wiphy->vendor_commands = wonder_vendor_commands;
+	wonder_wiphy->n_vendor_commands = ARRAY_SIZE(wonder_vendor_commands);
+	wonder_wiphy->interface_modes = BIT(NL80211_IFTYPE_MONITOR) | BIT(NL80211_IFTYPE_STATION);
+	wonder_wiphy->bands[NL80211_BAND_2GHZ] = &wonder_band_2ghz;
 
-	ret = ieee80211_register_hw(wonder_hw);
+	ret = wiphy_register(wonder_wiphy);
 	if (ret) {
-		pr_err("%s: failed to register ieee80211 hw: %d\n", DRIVER_NAME, ret);
-		ieee80211_free_hw(wonder_hw);
+		pr_err("%s: failed to register wiphy: %d\n", DRIVER_NAME, ret);
+		wiphy_free(wonder_wiphy);
+		wonder_wiphy = NULL;
 		return ret;
 	}
 
-	pr_info("%s: virtual wonder phy registered successfully\n", DRIVER_NAME);
+	if (sscanf(wiphy_name(wonder_wiphy), "phy%d", &idx) == 1)
+		phy_index = idx;
+
+	pr_info("%s: virtual wonder phy registered (%s, phy_index=%d)\n",
+		DRIVER_NAME, wiphy_name(wonder_wiphy), phy_index);
 	return 0;
 }
 
 static void __exit wonder_mosey_exit(void)
 {
-	if (wonder_hw) {
-		ieee80211_unregister_hw(wonder_hw);
-		ieee80211_free_hw(wonder_hw);
+	if (wonder_wiphy) {
+		wiphy_unregister(wonder_wiphy);
+		wiphy_free(wonder_wiphy);
+		wonder_wiphy = NULL;
 	}
 	pr_info("%s: virtual wonder phy unregistered\n", DRIVER_NAME);
 }

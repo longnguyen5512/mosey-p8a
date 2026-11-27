@@ -19,8 +19,11 @@ REPLACE="
 
 set_permissions() {
   # Mosey native service binary + init rc (vendor)
-  # /vendor/bin/mosey_server
+  # /vendor/bin/mosey_server & tools
   set_perm $MODPATH/system/vendor/bin/mosey_server 0 0 0755 u:object_r:mosey_server_exec:s0
+  [ -f "$MODPATH/system/vendor/bin/mosey_vintf_patch" ] && set_perm $MODPATH/system/vendor/bin/mosey_vintf_patch 0 0 0755 u:object_r:vendor_file:s0
+  [ -f "$MODPATH/system/vendor/bin/sqlite3_mosey" ] && set_perm $MODPATH/system/vendor/bin/sqlite3_mosey 0 0 0755 u:object_r:vendor_file:s0
+  [ -f "$MODPATH/system/vendor/bin/rename_phy" ] && set_perm $MODPATH/system/vendor/bin/rename_phy 0 0 0755 u:object_r:vendor_file:s0
 
   # /vendor/etc/init/mosey.rc
   set_perm $MODPATH/system/vendor/etc/init/mosey.rc 0 0 0644 u:object_r:vendor_configs_file:s0
@@ -50,8 +53,8 @@ check_kmod_compat() {
   local compat=true
   if [ -n "$kver" ]; then
     case "$kver" in
-      6.1.*|5.15.*|5.10.*)
-        ui_print "  > Kernel $kver compatible with GKI virtual phy module"
+      4.19.*|6.1.*|5.15.*|5.10.*)
+        ui_print "  > Kernel $kver compatible with virtual wonder phy module"
         ;;
       *)
         compat=false

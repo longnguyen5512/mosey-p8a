@@ -2,7 +2,7 @@
 # Late-boot launcher for mosey_server (KernelSU/Magisk service.d style)
 
 MODDIR="${0%/*}"
-MODULE_DIR="/data/adb/modules/${MODID:-mosey-extended}"
+MODULE_DIR="${MODDIR:-/data/adb/modules/mosey-extended}"
 LOGDIR="/data/adb/mosey-extended"
 LOGFILE="$LOGDIR/service.log"
 RUNLOG="$LOGDIR/mosey_server.log"
@@ -231,9 +231,12 @@ if [ -f "$KO_PATH" ]; then
   [ -x "$RENAME_BIN" ] || RENAME_BIN="$MODULE_DIR/system/vendor/bin/rename_phy"
   if [ -x "$RENAME_BIN" ]; then
     phy_idx="$(cat /sys/module/wonder_mosey_wild/parameters/phy_index 2>/dev/null)"
-    [ -z "$phy_idx" ] && phy_idx="0"
-    log "invoking rename_phy $phy_idx wonder"
-    "$RENAME_BIN" "$phy_idx" wonder >>"$LOGFILE" 2>&1
+    if [ -n "$phy_idx" ] && [ "$phy_idx" -gt 0 ] 2>/dev/null; then
+      log "invoking rename_phy $phy_idx wonder"
+      "$RENAME_BIN" "$phy_idx" wonder >>"$LOGFILE" 2>&1
+    else
+      log "wonder phy already named or phy_index=$phy_idx, skipping rename_phy"
+    fi
   fi
 else
   log "wonder_mosey_wild.ko not found"
@@ -242,10 +245,11 @@ fi
 # ── Start mosey_server ─────────────────────────────────────────────────────
 if [ -f "$PIDFILE" ]; then
   oldpid="$(cat "$PIDFILE" 2>/dev/null)"
-  if [ -n "$oldpid" ] && kill -0 "$oldpid" 2>/dev/null; then
+  if [ -n "$oldpid" ] && kill -0 "$oldpid" 2>/dev/null && tr '\0' ' ' < "/proc/$oldpid/cmdline" 2>/dev/null | grep -q "mosey_server"; then
     log "already running (pid=$oldpid), exiting"
     exit 0
   fi
+  rm -f "$PIDFILE" 2>/dev/null
 fi
 
 if [ ! -e "$BIN" ]; then
@@ -254,6 +258,13 @@ if [ ! -e "$BIN" ]; then
 fi
 
 ls -lZ "$BIN" >>"$LOGFILE" 2>/dev/null
+
+VINTF_PATCH="/vendor/bin/mosey_vintf_patch"
+[ -x "$VINTF_PATCH" ] || VINTF_PATCH="$MODULE_DIR/system/vendor/bin/mosey_vintf_patch"
+if [ -x "$VINTF_PATCH" ]; then
+  vp_out="$("$VINTF_PATCH" 2>&1)"
+  log "mosey_vintf_patch: $vp_out"
+fi
 
 log "attempting: setprop ctl.start mosey_server"
 setprop ctl.start mosey_server 2>/dev/null

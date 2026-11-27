@@ -30,5 +30,9 @@ build_wonder() {
       cp -f "$MODULE_SYS_DIR/wonder_mosey_wild.ko" "$OUT_DIR/wonder_mosey_wild.ko"
   fi
 
-  echo "[+] Module status: $MODULE_SYS_DIR/wonder_mosey_wild.ko ($(wc -c < "$MODULE_SYS_DIR/wonder_mosey_wild.ko" 2>/dev/null || echo 0) bytes)"
+  if [ -f "$MODULE_SYS_DIR/wonder_mosey_wild.ko" ]; then
+      echo "[+] Module status: $MODULE_SYS_DIR/wonder_mosey_wild.ko ($(wc -c < "$MODULE_SYS_DIR/wonder_mosey_wild.ko" 2>/dev/null || echo 0) bytes)"
+  else
+      echo "[+] Module status: wonder_mosey_wild.ko not built (cross-compiler missing)"
+  fi
 }
