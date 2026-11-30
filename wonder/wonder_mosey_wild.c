@@ -87,11 +87,21 @@ static struct ieee80211_channel wonder_2ghz_channels[] = {
 	},
 };
 
+/* The full 802.11b/g set, in units of 100 kbit/s. cfg80211 warns at
+ * wiphy_register() unless a 2.4 GHz band lists all four CCK rates. */
 static struct ieee80211_rate wonder_rates[] = {
-	{
-		.bitrate = 10,
-		.hw_value = 0,
-	},
+	{ .bitrate = 10,  .hw_value = 0 },
+	{ .bitrate = 20,  .hw_value = 1 },
+	{ .bitrate = 55,  .hw_value = 2 },
+	{ .bitrate = 110, .hw_value = 3 },
+	{ .bitrate = 60,  .hw_value = 4 },
+	{ .bitrate = 90,  .hw_value = 5 },
+	{ .bitrate = 120, .hw_value = 6 },
+	{ .bitrate = 180, .hw_value = 7 },
+	{ .bitrate = 240, .hw_value = 8 },
+	{ .bitrate = 360, .hw_value = 9 },
+	{ .bitrate = 480, .hw_value = 10 },
+	{ .bitrate = 540, .hw_value = 11 },
 };
 
 static struct ieee80211_supported_band wonder_band_2ghz = {
